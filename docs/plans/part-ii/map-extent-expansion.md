@@ -16,19 +16,19 @@ The phase of the game is a flag. Milestones stay what they already are: a record
 | --- | --- | --- | --- |
 | `part.i` | The slot is created. This is the start of Part I. | The outdoor map and the utility station as authored today. | Never, during a play. |
 | `part.ii` | The first time station power comes on. The same success records milestone `hydro.online`. | Part II outdoor areas: the compound beyond the station, and the road past the north end. The elevator shaft, once it exists. | Never, during a play. |
-| `part.iii` | Part III begins. This proposal does not choose the story moment. | The underground map. The tunnel entrance and the elevator shaft, both findable in Part II, lead there. | Never, during a play. |
+| `part.iii`, and any part after it | When that part begins. This proposal does not choose those moments. | That part’s objects. The Part II design does not specify them. | Never, during a play. |
 
-Every part is a flag. Part I is not the leftover world that loads when no flag is set. `part.i` is set when the slot is created, and it stays set when later flags are set. A play with only `part.i` is Part I. A play with `part.i` and `part.ii` is in daily operations. A play with all three has the underground as well.
+Every part is a flag. Part I is not the leftover world that loads when no flag is set. `part.i` is set when the slot is created, and it stays set when later flags are set. A play with only `part.i` is Part I. A play with `part.i` and `part.ii` is in daily operations. Each later flag adds that part’s objects and leaves the earlier flags set.
 
 `part.ii` is not `hub.hydro_online`, which the connect-power action already sets, and it is not facility `hydro.online`, which can turn off again. `part.ii` means this play has entered daily operations: keeping the power on, and using the stove, the readers, and the e-buggy.
 
 A running game only moves forward. Loading a save that has `part.i` and not `part.ii` is an earlier moment, not an undo. Within one play a part flag is not removed, so the areas it loaded are not taken away. A snapshot written before part flags existed has none of them. Loading that snapshot sets `part.i` once, because that play is already in Part I. After that write, the flags are explicit. New games set `part.i` themselves at creation.
 
-The notable marks of the transition are the ones the player can use. The new land becomes available to travel, still hidden until entered. The save slot keeps a snapshot of the moment `part.ii` was set, so the player can return to the start of Part II with Part I already done.
+The notable marks of the transition are the ones the player can use. The new land becomes available to travel, still hidden until entered. The same save slot keeps a snapshot of the moment each later part began, so Start over can return there.
 
 ## The rule
 
-The world builder authors every part into the world documents. A play instance loads the objects whose part flag is set. `part.i` loads the starting outdoor map and the station. `part.ii` loads its areas on top of that. `part.iii` loads the underground map. A later expansion is another flag and another set of objects. The rule is the same for each.
+The world builder authors every part into the world documents. A play instance loads the objects whose part flag is set. `part.i` loads the starting outdoor map and the station. `part.ii` loads its areas on top of that. Each later part loads its own objects the same way.
 
 Discovery is unchanged on a loaded map. A hex stays hidden until the player travels into it. Fog is still the one-step preview of an undiscovered neighbor of the current hex. Known-area travel still crosses only discovered hexes. Loading an area does not discover it, reveal it, or move the player.
 
@@ -38,7 +38,7 @@ The e-buggy is not the gate. Once a hex is loaded, the travel rules already in t
 
 ## What a play instance loads
 
-Outdoor content stays one ordered document, `outdoor-main`, as [world authoring](../../contracts/world-authoring.md) requires. The utility station stays `utility-station`. The underground is a new map document of its own, not more hexes on `outdoor-main` and not another level slipped into the station grid. This proposal does not choose that map’s geometry.
+Outdoor content stays one ordered document, `outdoor-main`, as [world authoring](../../contracts/world-authoring.md) requires. The utility station stays `utility-station`. A later part may add objects to those documents or add a map document of its own. This proposal specifies the Part II outdoor areas and leaves later maps unspecified.
 
 The documents ship whole, including land the current part cannot meet. Production is a static export. The playable client decides what to load from the flags on the save. Holding later parts out of the export would freeze the smaller world for the life of that build.
 
@@ -51,7 +51,7 @@ Each authored outdoor object carries a part id:
 | Fence, stream, route, and any other polyline | Its own part id, because its points already leave the grid. |
 | Existing station rooms | `part.i`. |
 | New station place the player meets in Part II (the elevator shaft, once it exists) | `part.ii`. |
-| Underground map document | `part.iii`. The whole map loads together. |
+| A later map, if a part adds one | That part’s flag. The whole map loads together. |
 
 `fence-run-south` already runs past the southern hexes: a vertical line near x=84 from y=74 to y=−128, while the south point of an r=0 hex of size 44 sits near y=+44. `fence-run-west` runs along y=−128 through the gate. `compound-road` ends at `road-fork`. Those polylines are tagged `part.i` even where a point sticks into space a later hex will occupy. Clipping them by “which hex contains this point” would change the Part I map the day the later hex is authored. A continuation that should stay hidden is a separate object tagged `part.ii`.
 
@@ -68,16 +68,16 @@ Creating a slot sets `part.i` and loads the objects tagged with it. That is the 
 When the first successful power-on happens:
 
 1. Set `part.ii` if it is unset. Do this in the same success that records milestone `hydro.online`.
-2. Write the Part II save point (below) if this slot does not have one yet.
+2. If this slot has no snapshot for `part.ii` yet, store one (below).
 3. Reload the outdoor map from the documents using the flags now on the save. Part II hexes join as undiscovered ids.
 
 The map document does not set the flag. The power-on success does. A missing or misspelled flag id leaves the extra land unloaded.
 
 If the player is indoors, the outdoor picture does not change until they stand outside. The next time they stand beside a newly loaded hex, that hex is an undiscovered neighbor and the existing fog rule draws it. If they are already on a border hex, the fog appears as soon as the load finishes. The camera stays the fixed gameplay frame. Full-map mode still draws discovered hexes only.
 
-`part.iii` is the same sequence for the underground map: set the flag once, load that map, leave it undiscovered until the player goes there. Setting `part.iii` does not clear `part.ii`. Both entrances stay where they were found.
+Any later part is the same sequence: set that part’s flag once, store a snapshot for it if the slot does not have one, and load that part’s objects undiscovered. Setting a later flag does not clear earlier ones.
 
-A part flag does not pull the player into the new area. Fog and steps still come from neighbors of the hex they occupy, or from a transition they choose. The tunnel and the shaft are those transitions. In Part II the player can travel to each entrance and discover it. The transition has no destination map until `part.iii` loads the underground, so the entrance does not go through. After that load, both entrances lead to the same underground map, the home of the small modular reactor.
+A part flag does not pull the player into the new area. Fog and steps still come from neighbors of the hex they occupy. Entrances that lead into a later part’s map can be found on the map that is already loaded. They have no destination until that later flag loads it. This document designs the Part II land. It does not design the maps after it.
 
 ## Discovery on a loaded map
 
@@ -95,21 +95,23 @@ When `part.ii` is set, the new hexes load as undiscovered. The player sees fog f
 
 Openings on a new hex stay out until the hex is loaded. After that, a hidden opening is still found by search, and an obvious one is still obvious. The Part I gate and the hole in `south-pines` are passages inside the current map. They are not the part gate.
 
-The underground map uses the discovery rules of whatever geometry it is given. Those rules start when the map loads. Finding the tunnel mouth or the shaft in Part II records a discovery of that entrance on the map that already had it. It does not discover the underground.
+## Start over
 
-## Save point at the start of Part II
+Restart today wipes one slot and starts a fresh story in it. Menu **Restart** confirms with “Saved progress will be erased,” then `beginFreshGame` in `GameView.vue` calls `clearSave`, `resetGameState`, and starts story mode. The failure panel’s **Restart Game** does the same wipe on the active slot, with no extra confirm. **New Game** is a different action: it fills an empty slot, or asks which of the three games to replace.
 
-Saves today are three `localStorage` slots (`useSaveGame.js`, `SAVE_SLOT_COUNT` is 3). Each slot is an independent game. One slot is the active play. Saving overwrites that slot’s current snapshot.
+That wipe stays “start from the beginning.” It clears the slot’s current play and every part snapshot stored with it. The other two slots are untouched.
 
-The Part II save point is a second snapshot stored with the slot, not a fourth slot and not one of the other two games. It is written once, on the success that sets `part.ii`, before any Part II travel. Later saves of that slot update the current snapshot and leave the save point alone.
+Once a slot has a snapshot for a later part, Restart and the failure restart offer one more choice for each such snapshot: return to the beginning of that part. The Part II choice is the first. Part III, Part IV, and any part after them are the same choice when their flags have been set. A slot that only has `part.i` still offers the beginning alone, which is what Restart does today.
 
-The snapshot is a full player state at that moment: place, clock, holdings, flags including `part.i` and `part.ii`, milestones including `hydro.online`, and discoveries as of power-on. The Part II hexes are loaded and undiscovered. Part I progress is inside the snapshot. The player is wherever the power-on succeeded, which today is the control room.
+Returning to a part loads that snapshot as the slot’s current play. The snapshot stays, so the same return can be used again. Snapshots for parts after the one chosen are dropped, because they belong to the play that was just left. Snapshots for earlier parts stay. The current play is replaced. It is not copied into another slot.
 
-`part.i` does not write a second snapshot. The slot’s creation is that moment, and returning all the way to a new game would drop the Part I progress this save point is meant to keep. The open question about a Part III save point is the same kind of choice for that later boundary.
+Each snapshot is a full player state at the moment that part’s flag was set, before travel in the new area: place, clock, holdings, flags (including the new part flag and every earlier one), milestones, and discoveries. For `part.ii` that moment is first power-on. The new hexes are loaded and undiscovered. The player is wherever the power came on, which today is the control room. `part.i` does not store a snapshot. Starting from the beginning already rebuilds that moment by wiping the slot.
 
-Returning to it loads that snapshot back into the same slot as the current game. Play in that slot after the save point is replaced. The save point remains, so the return can be used again. The other two slots are untouched. A player who wants to keep the later Part II run saves it into another slot first, then returns.
+The snapshot lives in the same `localStorage` record as the current game (`atomic-adventures:save:slot:N` in `useSaveGame.js`). The record gains a `partStarts` map keyed by part flag. The current play stays in the fields `captureSnapshot` already writes, so an old save that has no `partStarts` still loads, and its Restart is still only “start from the beginning.” Later saves of the slot update the current play and leave `partStarts` alone, except when Start over drops entries as above.
 
-Loading another slot that has `part.i` and not `part.ii` is loading a Part I game. It does not clear flags on a different slot, and it is not the save point.
+A part snapshot is another copy of player state: flags, story, clock, holdings, lessons, milestones, facilities, and which hexes and rooms have been discovered. It is not a copy of the world document. Three slots and a handful of part snapshots stay well under the usual per-origin `localStorage` limit (about 5 MB). This proposal stays on local storage. A write that fails because the origin is out of room is the signal to move saves off the device. Remote storage is the likely later home for the same slot record. It is not part of this design.
+
+Loading another slot that has `part.i` and not `part.ii` is loading a Part I game. It does not clear flags or snapshots on a different slot.
 
 ## Worked example
 
@@ -130,13 +132,13 @@ The station’s existing rooms are tagged `part.i` and load with this flag. The 
 
 Those hexes are not authored here. When they are, each new hex is tagged `part.ii`. A new stretch of fence or road is a new polyline tagged `part.ii`. The existing fence and road stay `part.i`.
 
-The tunnel entrance is one of those Part II places. The player can travel to it and discover it. The elevator shaft is a place the player can find in Part II as well. It does not exist in the station document today, so when it is authored it is tagged `part.ii` and stays unloaded during Part I. Neither entrance enters the underground until Part III.
+Places the player can find only after `part.ii`, including an entrance that will later lead onward, are tagged `part.ii`. The map they would enter is a later part. This document does not design that map. The entrance has nowhere to go until that later flag loads it.
 
 Until `part.ii` is on the save, a player on `utility-yard` or `road-fork` gets the edge they get today: fewer than six neighbors, no fog where the new land will be, no step off the map.
 
 After the flag, a player on that edge sees fog on the new neighbors and can take a discovery step. The rest of the new region stays hidden until they travel next to it.
 
-**Part III, flag `part.iii`.** Loads the underground map. The tunnel entrance and the elevator shaft both lead to that map, which is where the small modular reactor is. Further outdoor land, if a later part adds any, is another flag and another set of outdoor objects. The underground is the case that is a new map rather than more hexes.
+**Later parts.** Another flag, another set of objects, another snapshot written when that flag is set. Start over lists the beginning plus each of those snapshots. Nothing in the Part II rule is special to the number 2.
 
 ## If the gate is missing
 
@@ -161,11 +163,3 @@ The same leak indoors: authoring the elevator shaft into `utility-station` and t
 Loading each part from its own flag, before those readers run, blocks this set together. Refusing the step and still loading the hex leaves the fog tile, the route stub, the audit, and any hop counter that sees the full list. Hiding fog and still loading the hex leaves the step.
 
 Tagging Part II land as `part.i` loads it from the first moment of the slot. Forgetting to set `part.ii` on first power-on leaves that land unloaded for the whole play. Forgetting to set `part.i` when the slot is created leaves the starting map unloaded too. Using `hub.hydro_online` as the Part II flag would be the wrong switch: that flag already means the connect-power action ran, and it is a different fact from “this play is in daily operations.”
-
-## Open questions
-
-1. **Returning to the Part II save point replaces later play in that slot.** The other two slots are other games. A player who wants to keep the run they are leaving saves it into another slot first. Should the return instead keep the abandoned run automatically?
-
-2. **Should `part.iii` write the same kind of save point** when the underground map first loads?
-
-3. **What geometry is the underground map?** The load rule is the same either way. The station is a grid, the outdoors is hexes, and this proposal has not chosen which kind the new map is.
