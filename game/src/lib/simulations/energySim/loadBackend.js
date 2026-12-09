@@ -48,7 +48,13 @@ async function createBackend() {
 }
 
 async function loadWasmModule() {
-  // Web target: default init loads companion .wasm via import.meta.url
+  // The web glue loads its .wasm with fetch(import.meta.url). Node's fetch
+  // rejects that file URL ("not implemented... yet..."), so Vitest uses the
+  // node build, which reads the wasm from disk. Vite removes this branch
+  // from the browser bundle because import.meta.env.VITEST is false there.
+  if (import.meta.env.VITEST) {
+    return import("./pkg-node/energy_sim_wasm.js");
+  }
   const mod = await import("./pkg/energy_sim_wasm.js");
   if (typeof mod.default === "function") {
     await mod.default();
