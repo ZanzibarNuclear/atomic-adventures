@@ -4,7 +4,7 @@
 | --- | --- |
 | **Date** | 2026-12-09 |
 | **Status** | Proposal. Not a contract, and not an implementation plan. |
-| **Scope** | How a play instance loads more of the authored world when the game enters a later part. The worked example is Part I becoming Part II. Part III is the same rule applied to a new map. |
+| **Scope** | How a play instance loads the authored world for the part flags on the save. `part.i`, `part.ii`, and `part.iii` use the same rule. |
 
 This document stands on its own. The story drafts beside it (`storyboard.md`, `part-ii-daily-operations.md`) describe a plot. This one does not. It uses those drafts only as evidence of what the game records today.
 
@@ -14,19 +14,21 @@ The phase of the game is a flag. Milestones stay what they already are: a record
 
 | Flag | Set when | What it loads | Cleared? |
 | --- | --- | --- | --- |
-| *(none)* | A new game. This is Part I. | The base outdoor map and the utility station, as authored today. | |
-| `part.ii` | The first time station power comes on. The same success records milestone `hydro.online`. | Part II outdoor areas: the compound beyond the station, and the road past the north end. | Never, during a play. |
+| `part.i` | The slot is created. This is the start of Part I. | The outdoor map and the utility station as authored today. | Never, during a play. |
+| `part.ii` | The first time station power comes on. The same success records milestone `hydro.online`. | Part II outdoor areas: the compound beyond the station, and the road past the north end. The elevator shaft, once it exists. | Never, during a play. |
 | `part.iii` | Part III begins. This proposal does not choose the story moment. | The underground map. The tunnel entrance and the elevator shaft, both findable in Part II, lead there. | Never, during a play. |
 
-`part.ii` is a new flag. It is not `hub.hydro_online`, which the connect-power action already sets, and it is not facility `hydro.online`, which can turn off again. The part flag means this play has entered daily operations: keeping the power on, and using the stove, the readers, and the e-buggy. That phase stays true for the rest of the play.
+Every part is a flag. Part I is not the leftover world that loads when no flag is set. `part.i` is set when the slot is created, and it stays set when later flags are set. A play with only `part.i` is Part I. A play with `part.i` and `part.ii` is in daily operations. A play with all three has the underground as well.
 
-A running game only moves forward. Loading a save that does not yet have `part.ii` is an earlier moment, not an undo. Within one play the flag is not removed, so the areas it loaded are not taken away.
+`part.ii` is not `hub.hydro_online`, which the connect-power action already sets, and it is not facility `hydro.online`, which can turn off again. `part.ii` means this play has entered daily operations: keeping the power on, and using the stove, the readers, and the e-buggy.
+
+A running game only moves forward. Loading a save that has `part.i` and not `part.ii` is an earlier moment, not an undo. Within one play a part flag is not removed, so the areas it loaded are not taken away. A snapshot written before part flags existed has none of them. Loading that snapshot sets `part.i` once, because that play is already in Part I. After that write, the flags are explicit. New games set `part.i` themselves at creation.
 
 The notable marks of the transition are the ones the player can use. The new land becomes available to travel, still hidden until entered. The save slot keeps a snapshot of the moment `part.ii` was set, so the player can return to the start of Part II with Part I already done.
 
 ## The rule
 
-The world builder authors every part into the world documents. A play instance loads only the parts its flags have opened. Part I is loaded with no part flag. `part.ii` adds its areas. `part.iii` adds the underground map. Later outdoor expansions are further part flags and further outdoor areas, same rule.
+The world builder authors every part into the world documents. A play instance loads the objects whose part flag is set. `part.i` loads the starting outdoor map and the station. `part.ii` loads its areas on top of that. `part.iii` loads the underground map. A later expansion is another flag and another set of objects. The rule is the same for each.
 
 Discovery is unchanged on a loaded map. A hex stays hidden until the player travels into it. Fog is still the one-step preview of an undiscovered neighbor of the current hex. Known-area travel still crosses only discovered hexes. Loading an area does not discover it, reveal it, or move the player.
 
@@ -44,21 +46,24 @@ Each authored outdoor object carries a part id:
 
 | Object | Part field |
 | --- | --- |
-| Hex | The part that loads it. Omitted means Part I. |
+| Hex | `part.i`, `part.ii`, `part.iii`, or a later part. Required. |
 | Opening, placement, stand | Follows its hex. |
 | Fence, stream, route, and any other polyline | Its own part id, because its points already leave the grid. |
+| Existing station rooms | `part.i`. |
+| New station place the player meets in Part II (the elevator shaft, once it exists) | `part.ii`. |
 | Underground map document | `part.iii`. The whole map loads together. |
-| New station place that Part I must not meet (the elevator shaft, once it exists) | `part.ii`, so it loads with the other Part II areas. |
 
-`fence-run-south` already runs past the southern hexes: a vertical line near x=84 from y=74 to y=−128, while the south point of an r=0 hex of size 44 sits near y=+44. `fence-run-west` runs along y=−128 through the gate. `compound-road` ends at `road-fork`. Those polylines are Part I even where a point sticks into space a later hex will occupy. Clipping them by “which hex contains this point” would change Part I the day the later hex is authored. A continuation that should stay hidden is a separate object tagged `part.ii`.
+`fence-run-south` already runs past the southern hexes: a vertical line near x=84 from y=74 to y=−128, while the south point of an r=0 hex of size 44 sits near y=+44. `fence-run-west` runs along y=−128 through the gate. `compound-road` ends at `road-fork`. Those polylines are tagged `part.i` even where a point sticks into space a later hex will occupy. Clipping them by “which hex contains this point” would change the Part I map the day the later hex is authored. A continuation that should stay hidden is a separate object tagged `part.ii`.
 
-An object with no part id is Part I. An object tagged with a part whose flag is unset is not loaded. Adding a hex in the builder and forgetting the part puts it in Part I, which is the leak this gate exists to prevent. The builder has to show the part on the object and refuse a save that would add playable Part I geometry the author did not mark as Part I. The safe authoring default for a newly drawn hex is “unassigned,” and an unassigned hex is not loaded by any play. Part I objects that exist today are marked Part I when the field is introduced, so the current map does not go blank.
+Every object names a part. An object with no part id is loaded for no flag. An object whose flag is unset is not loaded. Adding a hex and leaving it unassigned hides it from every part, which is the safe accident. Tagging a Part II hex `part.i` is the leak: it loads at the start of the game. The builder shows the part on the object, the same way for `part.i` as for any later part, and it can filter to one part. The hexes, polylines, and station rooms that exist today are marked `part.i` when the field is introduced, so the current map does not go blank and new objects do not inherit that mark by omission.
 
 The world builder shows every part. It can filter to one part, and dormant parts stay visually distinct for the author. The playable scene never receives the unloaded objects. Its hex list, feature list, route list, fog, travel, known-area planning, barrier search, and story `moveTo` all see the loaded set only. The development movement audit paints every hex in that display list as discovered (`OutdoorScene.vue`). Because the display list is the loaded set, the audit cannot show a dormant part as visited terrain.
 
 The player’s save does not store a separate extent record. The part flags are the record. `discovered` and `discoveredOpenings` stay as they are, and they only name things the play had loaded.
 
 ## How a part opens
+
+Creating a slot sets `part.i` and loads the objects tagged with it. That is the same step a later part uses: set the flag once, then load that part’s objects. The Part I map comes up undiscovered except for the hex the new game already stands on, which is the discovery rule the game has today.
 
 When the first successful power-on happens:
 
@@ -98,15 +103,17 @@ Saves today are three `localStorage` slots (`useSaveGame.js`, `SAVE_SLOT_COUNT` 
 
 The Part II save point is a second snapshot stored with the slot, not a fourth slot and not one of the other two games. It is written once, on the success that sets `part.ii`, before any Part II travel. Later saves of that slot update the current snapshot and leave the save point alone.
 
-The snapshot is a full player state at that moment: place, clock, holdings, flags including `part.ii`, milestones including `hydro.online`, and discoveries as of power-on. The Part II hexes are loaded and undiscovered. Part I progress is inside the snapshot. The player is wherever the power-on succeeded, which today is the control room.
+The snapshot is a full player state at that moment: place, clock, holdings, flags including `part.i` and `part.ii`, milestones including `hydro.online`, and discoveries as of power-on. The Part II hexes are loaded and undiscovered. Part I progress is inside the snapshot. The player is wherever the power-on succeeded, which today is the control room.
+
+`part.i` does not write a second snapshot. The slot’s creation is that moment, and returning all the way to a new game would drop the Part I progress this save point is meant to keep. The open question about a Part III save point is the same kind of choice for that later boundary.
 
 Returning to it loads that snapshot back into the same slot as the current game. Play in that slot after the save point is replaced. The save point remains, so the return can be used again. The other two slots are untouched. A player who wants to keep the later Part II run saves it into another slot first, then returns.
 
-Loading some other save that never received `part.ii` is just loading a Part I game. It does not clear the flag on a different slot, and it is not the save point.
+Loading another slot that has `part.i` and not `part.ii` is loading a Part I game. It does not clear flags on a different slot, and it is not the save point.
 
 ## Worked example
 
-**Part I, always loaded.** Hexes:
+**Part I, flag `part.i`.** Set when the slot is created. Hexes, each tagged `part.i`:
 
 `utility-yard`, `south-pines`, `lower-stand`, `the-flats`, `west-slope`, `center-pines`, `east-pines`, `origin`, `lower-gorge`, `gate-woods`, `north-bend`, `far-pines`, `upper-gorge`, `road-fork`.
 
@@ -114,14 +121,14 @@ Polylines: `mountain-stream`, `fence-run-south`, `fence-run-west`, `compound-roa
 
 Hex-keyed openings stay with their hexes: `compound-gate`, `upper-gorge-bridge`, `the-flats-ford`, `south-pines-hole`.
 
-The station loads with them. The fence and the closed gate still block movement. The part rule does not replace those barriers.
+The station’s existing rooms are tagged `part.i` and load with this flag. The fence and the closed gate still block movement. The part rule does not replace those barriers.
 
 **Part II, flag `part.ii`.** One flag, two outdoor regions, because both load together:
 
 - Hexes south of the station, past the r=0 edge, on the side of the fence the south run already points into.
-- Hexes the road continues into past `road-fork`. `upper-gorge` is already Part I.
+- Hexes the road continues into past `road-fork`. `upper-gorge` stays `part.i`.
 
-Those hexes are not authored here. When they are, each new hex is tagged `part.ii`. A new stretch of fence or road is a new polyline tagged `part.ii`. The existing fence and road stay Part I.
+Those hexes are not authored here. When they are, each new hex is tagged `part.ii`. A new stretch of fence or road is a new polyline tagged `part.ii`. The existing fence and road stay `part.i`.
 
 The tunnel entrance is one of those Part II places. The player can travel to it and discover it. The elevator shaft is a place the player can find in Part II as well. It does not exist in the station document today, so when it is authored it is tagged `part.ii` and stays unloaded during Part I. Neither entrance enters the underground until Part III.
 
@@ -133,7 +140,7 @@ After the flag, a player on that edge sees fog on the new neighbors and can take
 
 ## If the gate is missing
 
-The failure is: the new hexes are in the hex list every player system already trusts. That is what happens if they are authored into `outdoor-main` with no part id, or if the play instance loads the document without reading parts.
+The failure is: the new hexes are in the hex list every player system already trusts. That is what happens if they are tagged `part.i`, or if the play instance loads the document without reading part flags. A hex with no part id is the other failure: it never loads.
 
 `evaluateMapViewport` will fog any new neighbor of the current hex. Standing on `utility-yard`, `south-pines`, or `lower-stand` shows the southern land as a fog tile. Standing on `road-fork` shows the northern land. The player has not entered the hex, and Part I already shows that it is there.
 
@@ -149,11 +156,11 @@ The development audit would paint the new hexes as discovered terrain, because i
 
 `applyOutdoorWorldUpdate` keeps discovered ids that are still in the document it was given. Publishing new hexes into the loaded set of a running Part I game would show them and would not clear a discovery the player had already made.
 
-The same leak indoors: authoring the elevator shaft into `utility-station` with no part tag puts it on the station map Part I already loads. Adjacent-room fog would show it before Part II.
+The same leak indoors: authoring the elevator shaft into `utility-station` and tagging it `part.i` puts it on the station map that loads at slot creation. Adjacent-room fog would show it before Part II. Leaving it untagged hides it from Part II as well.
 
-Loading parts from flags, before those readers run, blocks this set together. Refusing the step and still loading the hex leaves the fog tile, the route stub, the audit, and any hop counter that sees the full list. Hiding fog and still loading the hex leaves the step.
+Loading each part from its own flag, before those readers run, blocks this set together. Refusing the step and still loading the hex leaves the fog tile, the route stub, the audit, and any hop counter that sees the full list. Hiding fog and still loading the hex leaves the step.
 
-Two authoring mistakes remain. Tagging Part II land as Part I, or leaving it untagged once today’s hexes have been marked, loads it early. Forgetting to set `part.ii` on first power-on leaves the land unloaded forever. Using `hub.hydro_online` as the part flag would also be the wrong switch: that flag already means the connect-power action ran, and it is a different fact from “this play is in daily operations.”
+Tagging Part II land as `part.i` loads it from the first moment of the slot. Forgetting to set `part.ii` on first power-on leaves that land unloaded for the whole play. Forgetting to set `part.i` when the slot is created leaves the starting map unloaded too. Using `hub.hydro_online` as the Part II flag would be the wrong switch: that flag already means the connect-power action ran, and it is a different fact from “this play is in daily operations.”
 
 ## Open questions
 
